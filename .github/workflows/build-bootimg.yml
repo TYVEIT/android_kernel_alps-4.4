@@ -1,0 +1,74 @@
+name: Build boot.img (k39tv1_64_bsp / MT6739)
+
+on:
+  push:
+    branches: [ xh-1 ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: xh-1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libssl-dev \
+            libncurses-dev gcc-aarch64-linux-gnu zip unzip python3
+
+      - name: Cache NDK toolchain
+        id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-ndk-r19c
+          key: ndk-r19c-linux-v1
+
+      - name: Download NDK r19c toolchain (clang 8.0.2)
+        if: steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          cd ${{ runner.temp }}
+          curl -sL --retry 3 -o ndk.zip \
+            https://dl.google.com/android/repository/android-ndk-r19c-linux-x86_64.zip
+          unzip -q ndk.zip
+          rm -f ndk.zip
+
+      - name: Prepare config (stock, camera disabled)
+        run: |
+          cp arch/arm64/configs/k39tv1_64_bsp_stock_defconfig .config
+          export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          make olddefconfig
+
+      - name: Build Image.gz
+        run: |
+          export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          TC="${{ runner.temp }}/android-ndk-r19c/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          # Auto-accumulated include dirs for MTK platform headers.
+          # missing_dirs.txt stores one bare path per line; prepend -I.
+          INCS=$(while read -r d; do printf -- '-I%s ' "$d"; done \
+                  < scripts/packaging/missing_dirs.txt)
+          # LOCALVERSION= prevents a dirty-tree '+' suffix in vermagic so
+          # the prebuilt vendor .ko modules (vermagic 4.4.146) still load.
+          make -j$(nproc) LOCALVERSION= \
+            CC="$TC/clang --target=aarch64-linux-gnu" \
+            KCFLAGS="-Wno-error -Wno-unknown-warning-option $INCS" \
+            Image.gz
+          ls -l arch/arm64/boot/Image.gz
+
+      - name: Pack boot.img
+        run: |
+          python3 scripts/packaging/pack_bootimg.py \
+            --kernel arch/arm64/boot/Image.gz \
+            --dtb scripts/packaging/dtb_blob.bin \
+            --out boot.img
+          ls -l boot.img
+
+      - name: Upload boot.img artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-img-k39tv1_64_bsp
+          path: boot.img
+          if-no-files-found: error

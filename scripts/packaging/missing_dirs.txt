@@ -1,0 +1,16 @@
+./drivers/misc/mediatek/base/power/ppm_v3/src/mach/mt6739
+./drivers/misc/mediatek/base/power/spm_v4
+./drivers/misc/mediatek/cmdq/v3/mt6739
+./drivers/misc/mediatek/eccci
+./drivers/misc/mediatek/eccci/hif
+./drivers/misc/mediatek/leds
+./drivers/misc/mediatek/m4u/mt6739
+./drivers/misc/mediatek/performance/fpsgo/fstb
+./drivers/misc/mediatek/timer/timesync
+./drivers/misc/mediatek/uart/mt6739
+./drivers/misc/mediatek/video/common/layering_rule_base/v1
+./drivers/misc/mediatek/video/mt6739/dispsys
+./drivers/misc/mediatek/video/mt6739/videox
+./drivers/mmc/host/mediatek/ComboA
+./drivers/power/mediatek/battery
+./drivers/watchdog/mediatek/wdt/common/wdt_v2
