@@ -47,14 +47,19 @@ boot.img 结构：header v1 / page 2048 / 无 ramdisk / `gzip(Image) + DTB` 追�
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 cp arch/arm64/configs/k39tv1_64_bsp_stock_defconfig .config
 make olddefconfig
-INCS=$(cat scripts/packaging/missing_dirs.txt)
+# missing_dirs.txt 每行一个裸路径，需加 -I 前缀
+INCS=$(while read -r d; do printf -- '-I%s ' "$d"; done < scripts/packaging/missing_dirs.txt)
 TC=/path/to/android-ndk-r19c/toolchains/llvm/prebuilt/linux-x86_64/bin
-make -j$(nproc) CC="$TC/clang --target=aarch64-linux-gnu" \
+# LOCALVERSION= 防止 dirty 树产生 '+' 后缀，保证 vermagic 与 vendor ko 一致
+make -j$(nproc) LOCALVERSION= CC="$TC/clang --target=aarch64-linux-gnu" \
   KCFLAGS="-Wno-error -Wno-unknown-warning-option $INCS" Image.gz
 python3 scripts/packaging/pack_bootimg.py \
   --kernel arch/arm64/boot/Image.gz \
   --dtb scripts/packaging/dtb_blob.bin --out boot.img
 ```
+
+GitHub Actions（`.github/workflows/build-bootimg.yml`）在 push 到 `xh-1` 或
+手动 dispatch 时自动执行上述流程，并把 boot.img 作为 artifact 上传。
 
 ## 刷入注意事项
 
