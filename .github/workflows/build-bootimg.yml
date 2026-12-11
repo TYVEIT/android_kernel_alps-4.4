@@ -58,13 +58,18 @@ jobs:
             Image.gz
           ls -l arch/arm64/boot/Image.gz
 
-      - name: Pack boot.img
+      - name: Pack boot.img (from stock template)
         run: |
-          python3 scripts/packaging/pack_bootimg.py \
+          # Replace only the kernel in the stock boot template, preserving
+          # the header, ramdisk and signature tail byte-for-byte. Rebuilding
+          # the header from scratch drops the signature tail and makes the
+          # device ignore the flashed image.
+          python3 scripts/packaging/pack_from_template.py \
+            --template scripts/packaging/boot_template.img \
             --kernel arch/arm64/boot/Image.gz \
-            --dtb scripts/packaging/dtb_blob.bin \
             --out boot.img
           ls -l boot.img
+          file boot.img
 
       - name: Upload boot.img artifact
         uses: actions/upload-artifact@v4
