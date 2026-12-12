@@ -1,0 +1,10 @@
+config MIR3DA_ACCELEROMETER
+	bool "MiraMEMS mir3da (DA380) accelerometer for MediaTek"
+	depends on I2C
+	default y if CUSTOM_KERNEL_ACCELEROMETER
+	help
+	  MiraMEMS 3-axis accelerometer (DA380 class), probed on I2C 0x26/0x27.
+	  The stock boot.img of k39tv1_64_bsp enables this part
+	  (CONFIG_CUSTOM_KERNEL_ACCELEROMETER=y) but the open-source drop has no
+	  driver.  Core is the GPL mir3da implementation; this option builds it
+	  with the MTK sensors-1.0 adapter.

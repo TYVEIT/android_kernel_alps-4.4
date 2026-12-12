@@ -4312,3 +4312,5 @@ CONFIG_FONT_8x16=y
 CONFIG_FONT_AUTOSELECT=y
 # CONFIG_SG_SPLIT is not set
 CONFIG_ARCH_HAS_SG_CHAIN=y
+# MiraMEMS mir3da accelerometer (vendor part, missing from OSS drop)
+CONFIG_MIR3DA_ACCELEROMETER=y

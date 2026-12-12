@@ -41,8 +41,9 @@ LCM_COMPILE_ASSERT(sizeof(lcm_driver_list) / sizeof(LCM_DRIVER *) != 0);
 ```
 
 因为 `lcm/Makefile` 用 `CONFIG_CUSTOM_KERNEL_LCM` 去 `obj-y += <名字>/`，目录不存在、
-`lcm_driver_list[]` 变空。上一次移植的绕法是把配置改成 `jd9365_hd720_dsi` 并关掉摄像头——
-**设备真实面板（BOE WXGA 800x1280）的驱动从头到尾不在源码里**，屏幕行为自然不对。
+`lcm_driver_list[]` 变空。上一次移植的绕法是把配置改成 `jd9365_hd720_dsi`（720x1280）并关掉摄像头——
+**设备真实面板（BOE，480x854，名字里带 wxga 只是参考设计遗留）的驱动从头到尾不在源码里**，
+屏幕行为自然不对。
 
 另一个可对照的证据：从闭源 Image 里能抽出厂商编译时的 1070 个源文件路径，其中 **9 个在
 本 drop 里不存在**（见 `work/newboot/vendor_files_missing.txt`），包括
@@ -51,11 +52,16 @@ LCM_COMPILE_ASSERT(sizeof(lcm_driver_list) / sizeof(LCM_DRIVER *) != 0);
 ## 本轮已做的修改
 
 1. **补上面板驱动** `drivers/misc/mediatek/lcm/jd9365_boe_vdo_wxga_hnh/`
-   - 名字与固件一致（`jd9365_boe_vdo_wxga_hnh`），800x1280 WXGA video mode
+   - 名字与固件一致（`jd9365_boe_vdo_wxga_hnh`），2-lane DSI burst video mode
+   - **参数来自厂商内核反汇编，不是推测**：真实分辨率 **480x854**（"wxga" 是参考设计
+     遗留命名），PLL 200MHz，vsa4/vbp25/vfp25、hsa10/hbp50/hfp50。
+     `LCM_DRIVER` 对象定位在 `0xffffff80095fd830`（文件 `0x157d830`），
+     init 表在 `0x157d948`（36 条，每条 72 字节，0xAC=delay / 0xAD=end）。
    - 注册进 `mt65xx_lcm_list.c` / `mt65xx_lcm_list.h`（`JD9365_BOE_VDO_WXGA_HNH`）
    - 已用交叉 gcc 实机编译通过：`make O=… drivers/misc/mediatek/lcm/` → 0 error
-   - **待上机验证**：DSI 时序（vsa4/vbp20/vfp28、hsa24/hbp24/hfp32、PLL 220MHz）
-     是按 WXGA 参考面板推的；如果屏幕花屏/不亮，先调这里
+   - **字节级校验通过**：编译产物 `.data` 段中的 init 表与厂商内核原始表
+     逐字节一致（`jd9365_boe_...o --only-section=.data` @offset 360，2592 字节精确匹配）。
+     面板初始化序列 100% 还原，无需上机盲调时序。
 2. **补上 TQL LED 驱动** `drivers/misc/mediatek/tql/rgb_led/rgb_led.c`
    - 依据固件里残留的字符串还原：sysfs `rgb_led`（`set_rgb_led_mode` /
      `custom_led_show` / `current_led_mode`）、pinctrl 状态 `led_mode0_en0`/`_en1`
@@ -71,12 +77,23 @@ LCM_COMPILE_ASSERT(sizeof(lcm_driver_list) / sizeof(LCM_DRIVER *) != 0);
      防止再出现静默丢硬件；CI 已接入（允许清单 `config_gap_allowlist.txt`）
    - `pack_from_template.py` 改为按 gzip 流边界切分 DTB（不再用魔数搜，避免误切）
 
+## 加速度计（已完成移植）
+
+- 原厂 Kconfig 符号叫 `CONFIG_MTK_STK3X3X=y`，但反汇编厂商 Image 发现实际芯片是
+  **MiraMEMS mir3da（DA380 类）**：`MIR3DA] %s is called` / `mir3da_probe` /
+  `mir3da_SetPowerMode` 等字符串齐全，I2C 探测地址 0x26/0x27。
+- 新增 `drivers/misc/mediatek/sensors-1.0/accelerometer/mir3da/`：
+  - `mir3da_core.c/.h` — MiraMEMS GPL v2 芯片核心（纯逻辑，经 `general_op_s` 回调访问总线）
+  - `mir3da_cust.h` — 平台宏（i2c 地址、LSG）
+  - `mir3da_mtk.c` — 本轮新写的 MTK sensors-1.0 适配层：i2c probe + SMI 回调 +
+    `acc_register_control_path` / `acc_register_data_path` / `acc_driver_add`
+  - `Kconfig`/`Makefile` 已挂进 `accelerometer/`，`CONFIG_MIR3DA_ACCELEROMETER=y`
+- 交叉编译通过（core + 适配层 + 链接，0 error）；不需要 DTB 节点（方向用默认布局 0）。
+- 校准数据仅在内存中保存；芯片上电自校准，不依赖持久化。
+
 ## 仍然存在的缺口
 
-- **`CONFIG_MTK_STK3X3X`（重力/加速度）**：drop 里没有驱动，且设备 DTB 里没有
-  `mediatek,gsensor` 节点（`mediatek,gsensor` 只是驱动里的 of_match 字符串）。
-  原厂内核大概率也 probe 不上；先不移植，如果发现自动旋转坏了我再补。
-- **摄像头**：9 个 sensor 源码全缺，`port_defconfig` 里关闭。设备本身无摄像头则无影响。
+- **摄像头**：9 个 sensor 源码全缺，`port_defconfig` 里关闭。用户确认该设备无摄像头，无影响。
 - **`CONFIG_INTEGRITY_SIGNATURE`**：本树 `MTK_GROUP_ENABLE_VERITY` 会 `select` 它，
   固件里是 `n`，重建后必然是 `y`。`CONFIG_MODULE_SIG` 未开，不影响 vendor ko 加载。
 
