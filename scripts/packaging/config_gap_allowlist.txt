@@ -1,0 +1,16 @@
+# Symbols the stock kernel had but this open-source drop cannot provide.
+# Keep this list short and justified - every entry is a functional gap.
+#
+# FIQ_DEBUGGER / FIQ_WATCHDOG: absent from this ALPS release; both were
+# "is not set" in the stock config, so nothing is lost.
+CONFIG_FIQ_DEBUGGER
+CONFIG_FIQ_WATCHDOG
+#
+# MTK_STK3X3X: the vendor gsensor driver is not part of the drop and the
+# device DTB carries no sensor node, so the stock kernel could not have
+# probed it either. Port it only if rotation is actually broken.
+CONFIG_MTK_STK3X3X
+#
+# SPECIFY_IMGSENSOR: symbol does not exist in this drop at all; stock had it
+# "is not set", so nothing changes.
+CONFIG_SPECIFY_IMGSENSOR

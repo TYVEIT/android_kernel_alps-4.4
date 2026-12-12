@@ -1,0 +1,59 @@
+dtb_v1.dts: Warning (reg_format): /i2c@11008000/psc5415a@6a:reg: property has invalid length (4 bytes) (#address-cells == 2, #size-cells == 1)
+dtb_v1.dts: Warning (unit_address_vs_reg): /memory: node has a reg or ranges property, but no unit name
+dtb_v1.dts: Warning (unit_address_vs_reg): /cpu_dbgapb: node has a reg or ranges property, but no unit name
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11230000/msdc0@default: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11230000/msdc0@register_default: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11240000/msdc1@default: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11240000/msdc1@sdr104: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11240000/msdc1@sdr50: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11240000/msdc1@ddr50: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /msdc@11240000/msdc1@register_default: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_vs_reg): /dispsys@14000000: node has a unit name, but no reg or ranges property
+dtb_v1.dts: Warning (unit_address_format): /cpus/cpu@001: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /cpus/cpu@002: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /cpus/cpu@003: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /interrupt-controller@0c000000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /intpol-controller@0x10200620: unit name should not have leading "0x"
+dtb_v1.dts: Warning (unit_address_format): /chipid@08000000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /gic500@0c000000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /gic_cpu@0c400000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dfd@0c600000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_etb@0d010000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_cti@0d020000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_etr@0d030000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_funnel@0d040000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_dem@0d0a0000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_mdsys1@0d0c0000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d400000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d410000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d420000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d430000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d440000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d510000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d520000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d530000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d540000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d610000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d620000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d630000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d640000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d710000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d720000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d730000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp0@0d740000: unit name should not have leading 0s
+dtb_v1.dts: Warning (unit_address_format): /dbg_apmcu_mp1@0d800000: unit name should not have leading 0s
+dtb_v1.dts: Warning (pci_device_reg): Failed prerequisite 'reg_format'
+dtb_v1.dts: Warning (pci_device_bus_num): Failed prerequisite 'reg_format'
+dtb_v1.dts: Warning (simple_bus_reg): Failed prerequisite 'reg_format'
+dtb_v1.dts: Warning (i2c_bus_bridge): /i2c@11008000: incorrect #address-cells for I2C bus
+dtb_v1.dts: Warning (i2c_bus_bridge): /i2c@11008000: incorrect #size-cells for I2C bus
+dtb_v1.dts: Warning (i2c_bus_reg): Failed prerequisite 'reg_format'
+dtb_v1.dts: Warning (i2c_bus_reg): Failed prerequisite 'i2c_bus_bridge'
+dtb_v1.dts: Warning (spi_bus_reg): Failed prerequisite 'reg_format'
+dtb_v1.dts: Warning (avoid_default_addr_size): /i2c@11008000/psc5415a@6a: Relying on default #address-cells value
+dtb_v1.dts: Warning (avoid_default_addr_size): /i2c@11008000/psc5415a@6a: Relying on default #size-cells value
+dtb_v1.dts: Warning (avoid_unnecessary_addr_size): Failed prerequisite 'avoid_default_addr_size'
+dtb_v1.dts: Warning (unique_unit_address): Failed prerequisite 'avoid_default_addr_size'
+dtb_v1.dts: Warning (gpios_property): /__symbols__:gpio: property size (15) is invalid, expected multiple of 4
+dtb_v1.dts: Warning (interrupt_provider): /pwrap@1000d000/pmic_irq: Missing '#interrupt-cells' in interrupt provider
+dtb_v1.dts: Warning (interrupt_map): Failed prerequisite 'interrupt_provider'

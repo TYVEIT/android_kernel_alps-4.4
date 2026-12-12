@@ -15,6 +15,10 @@ This is required because the device rejects boot images that lack the stock
 signature tail / ramdisk layout (observed: flashed image ignored, old kernel
 kept running).
 
+The DTB is located by walking the gzip stream itself (`unused_data`), not by
+searching for the 0xD00DFEED magic: the compressed payload can contain that
+byte sequence by accident, and a wrong split silently corrupts the image.
+
 Usage:
     python3 pack_from_template.py \
         --template scripts/packaging/boot_template.img \
@@ -23,13 +27,33 @@ Usage:
 """
 import argparse
 import struct
+import zlib
 
 PAGE = 2048
-HDR_V1 = 0x660  # bootimg header v1 fixed part
+HDR_V1 = 0x670  # header v1: 0x660 recovery_dtbo_size/offset, 0x66C header_size
+DTB_MAGIC = b"\xd0\x0d\xfe\xed"
 
 
 def page_align(n, page=PAGE):
     return ((n + page - 1) // page) * page
+
+
+def split_stock_kernel(region):
+    """Return (gzip_len, dtb) for a stock [gzip(Image)][dtb] region."""
+    if region[:2] != b"\x1f\x8b":
+        raise SystemExit("stock kernel region is not gzip compressed")
+    d = zlib.decompressobj(31)
+    d.decompress(region)
+    d.flush()
+    tail = d.unused_data
+    gzip_len = len(region) - len(tail)
+    if tail[:4] == DTB_MAGIC:
+        return gzip_len, tail
+    # Fallback for images where the gzip stream is followed by padding.
+    off = region.find(DTB_MAGIC, gzip_len)
+    if off < 0:
+        raise SystemExit("no DTB found after the gzip stream")
+    return gzip_len, region[off:]
 
 
 def main():
@@ -47,20 +71,13 @@ def main():
     if kernel[:2] != b"\x1f\x8b":
         raise SystemExit("kernel is not gzip compressed (expected Image.gz)")
 
-    (magic, ks, ka, rs, ra, ss, sa, tags, page, ver, osv) = \
-        struct.unpack_from("<8sIIIIIIIIII", tmpl, 0)
+    (magic, ks, ka, rs, ra, ss, sa, tags, page) = \
+        struct.unpack_from("<8s8I", tmpl, 0)
     if page != PAGE:
         raise SystemExit("unsupported page size %d (expected %d)" % (page, PAGE))
 
-    # Extract the stock DTB that is appended right after the gzip kernel.
     kernel_region = tmpl[0x800:0x800 + ks]
-    gzip_len = ks
-    dtb = b""
-    # Find DTB magic; stock layout is gzip(Image) || dtb with no gap.
-    dtb_off = kernel_region.find(b"\xd0\x0d\xfe\xed")
-    if 0 <= dtb_off < ks:
-        dtb = kernel_region[dtb_off:]
-        gzip_len = dtb_off
+    gzip_len, dtb = split_stock_kernel(kernel_region)
     print("template: kernel_size=%d (gzip=%d + dtb=%d)" %
           (ks, gzip_len, len(dtb)))
 
@@ -73,10 +90,11 @@ def main():
     kernel_blob = kernel + dtb
     new_ks = len(kernel_blob)
 
-    # Rebuild header: copy stock header fixed part, update kernel_size only.
-    h = bytearray(tmpl[:HDR_V1])
+    # Keep the whole stock first page (header + any vendor extension bytes)
+    # and only patch kernel_size: byte-identical output for an identical kernel.
+    h = bytearray(tmpl[:PAGE])
     struct.pack_into("<I", h, 8, new_ks)
-    header = bytes(h) + b"\x00" * (PAGE - len(h))
+    header = bytes(h)
 
     out = header + kernel_blob + b"\x00" * (page_align(new_ks) - new_ks) + tail
     with open(args.out, "wb") as f:

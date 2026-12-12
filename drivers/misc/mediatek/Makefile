@@ -193,6 +193,7 @@ obj-$(CONFIG_MTK_MD_DIRECT_TETHERING_SUPPORT)	+= pkt_track/
 obj-$(CONFIG_MTK_GZ_KREE)  += geniezone/
 obj-$(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM) += trusted_mem/
 obj-$(CONFIG_MTK_ES_REG) += es_reg/
+obj-$(CONFIG_TQL_DRIVER_SUPPORT) += tql/
 
 #timer
 obj-y += timer/

@@ -441,6 +441,8 @@ config MTK_FPSGO_MULTI_STAGE_RESCUE
 
 endmenu  # PPT
 
+source "drivers/misc/mediatek/tql/Kconfig"
+
 menu "Misc configs"
 
 config MTK_MEM

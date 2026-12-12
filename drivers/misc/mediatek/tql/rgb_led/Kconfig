@@ -1,0 +1,8 @@
+config TQL_RGB_LED
+	bool "TQL RGB LED (notification / flash LED) driver"
+	depends on TQL_DRIVER_SUPPORT
+	default n
+	help
+	  GPIO driven RGB LED found on the t960_39_P board.
+	  Exposes /sys/devices/platform/led_mode/rgb_led where a mode
+	  number selects one of the pre-defined LED pin states.

@@ -1,0 +1,9 @@
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc030a_mipi_raw/gc030amipi_Sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc0409mipi_raw/gc0409mipi_Sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc2235_mipi_raw/gc2235mipi_Sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc2355_mipi_raw/gc2355mipi_Sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc2385_mipi_raw/gc2385_mipi_sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/gc2385_mipi_sub_raw/gc2385_mipi_sub_sensor.c
+drivers/misc/mediatek/imgsensor/src/mt6739/../common/v1/ov5648_mipi_raw/ov5648mipi_Sensor.c
+drivers/misc/mediatek/sensors-1.0/accelerometer/mir3da/mir3da_cust.c
+drivers/misc/mediatek/tql/rgb_led/rgb_led.c

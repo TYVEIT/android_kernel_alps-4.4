@@ -1136,6 +1136,10 @@ LCM_DRIVER *lcm_driver_list[] = {
 	&jd9365_hd720_dsi_lcm_drv,
 #endif
 
+#if defined(JD9365_BOE_VDO_WXGA_HNH)
+	&jd9365_boe_vdo_wxga_hnh_lcm_drv,
+#endif
+
 #if defined(OTM1901A_FHD_DSI_VDO_TPV)
 	&otm1901a_fhd_dsi_vdo_tpv_lcm_drv,
 #endif

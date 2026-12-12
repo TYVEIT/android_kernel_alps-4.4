@@ -1,0 +1,22 @@
+#
+# TQL project specific drivers
+#
+
+menu "TQL drivers"
+
+config TQL_DRIVER_SUPPORT
+	bool "Enable TQL project drivers"
+	default n
+	help
+	  Vendor (TQL) specific drivers used by the t960_39_P project.
+	  The stock boot.img of this device was built with this option
+	  enabled, so the open-source port must provide the same drivers
+	  to stay functionally identical.
+
+if TQL_DRIVER_SUPPORT
+
+source "drivers/misc/mediatek/tql/rgb_led/Kconfig"
+
+endif
+
+endmenu

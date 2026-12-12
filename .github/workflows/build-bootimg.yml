@@ -36,11 +36,23 @@ jobs:
           unzip -q ndk.zip
           rm -f ndk.zip
 
-      - name: Prepare config (stock, camera disabled)
+      - name: Packer self-test (stock kernel round-trip)
+        run: sh scripts/packaging/selftest.sh
+
+      - name: Check config gap (fail on silently dropped hardware)
         run: |
-          cp arch/arm64/configs/k39tv1_64_bsp_stock_defconfig .config
+          # Fails when a symbol in the config is unknown to this tree, i.e.
+          # hardware the stock kernel had but the source drop cannot build.
+          python3 scripts/packaging/check_config_gap.py \
+            --allow-file scripts/packaging/config_gap_allowlist.txt \
+            arch/arm64/configs/k39tv1_64_bsp_port_defconfig
+
+      - name: Prepare config (stock + camera disabled, panel driver from stock)
+        run: |
+          cp arch/arm64/configs/k39tv1_64_bsp_port_defconfig .config
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
           make olddefconfig
+          grep -E "CONFIG_CUSTOM_KERNEL_LCM|CONFIG_TQL|CONFIG_MTK_LCM=" .config
 
       - name: Build Image.gz
         run: |
