@@ -502,6 +502,16 @@ asmlinkage __visible void __init start_kernel(void)
 	char *command_line;
 	char *after_dashes;
 
+	/* [PORT] Persistent boot marker: proves this rebuilt kernel executed.
+	 * Kept very early so it lands in MTK ram_console / pstore even if the
+	 * boot later hangs. Read after reboot via dump_bootlog.sh -> /cache. */
+	pr_notice("\n"
+		  "===========================================================\n"
+		  "[PORT] k39tv1 4.4 OPEN-SOURCE PORT - xh-1 branch\n"
+		  "[PORT] panel=jd9365_boe_vdo_wxga_hnh 480x854  gsensor=mir3da\n"
+		  "[PORT] port build (xh-1)  if boot hangs, see /cache/port_bootlog.txt\n"
+		  "===========================================================\n");
+
 	/*
 	 * Need to run as early as possible, to initialize the
 	 * lockdep hash:

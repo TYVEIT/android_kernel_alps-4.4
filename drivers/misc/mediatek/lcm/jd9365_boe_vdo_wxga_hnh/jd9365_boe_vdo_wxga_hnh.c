@@ -159,6 +159,9 @@ static void lcm_set_util_funcs(const LCM_UTIL_FUNCS *util)
 static void lcm_get_params(LCM_PARAMS *params)
 {
 	memset(params, 0, sizeof(LCM_PARAMS));
+	pr_notice("[PORT/LCM] jd9365_boe_vdo_wxga_hnh get_params: "
+		  "480x854, BURST VDO, 2-lane, PLL 200, "
+		  "v[4/25/25] h[10/50/50]\n");
 
 	params->type = LCM_TYPE_DSI;
 
@@ -193,9 +196,11 @@ static void lcm_get_params(LCM_PARAMS *params)
 
 static void lcm_init_lcm(void)
 {
-	push_table(lcm_initialization_setting,
-		   sizeof(lcm_initialization_setting) /
-		   sizeof(struct LCM_setting_table), 1);
+	unsigned int n = sizeof(lcm_initialization_setting) /
+			 sizeof(struct LCM_setting_table);
+	pr_notice("[PORT/LCM] pushing %u vendor init entries\n", n);
+	push_table(lcm_initialization_setting, n, 1);
+	pr_notice("[PORT/LCM] vendor init table done\n");
 }
 
 static void lcm_suspend(void)

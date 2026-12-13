@@ -28,6 +28,7 @@
 #include <linux/err.h>
 #include <linux/kernel.h>
 #include <linux/string.h>
+#include <stdarg.h>
 
 #include "mir3da_core.h"
 #include "mir3da_cust.h"
@@ -35,6 +36,9 @@
 #include "../../hwmon/include/hwmsen_helper.h"
 
 #define MIR3DA_TAG                  "[MIR3DA] "
+
+/* [PORT] number of i2c buses to scan for the accelerometer */
+#define MIR3DA_I2C_BUS_SCAN_MAX     8
 
 /* 7-bit addresses; the core reads/writes through our SMI callbacks, which
  * use the already-resolved i2c_client->addr.  These are only used by the
@@ -104,14 +108,31 @@ static void mir3da_msdelay(int ms)
 	mdelay(ms);
 }
 
+/* [PORT] BUGFIX: the core reports every error (chip not found, i2c failures,
+ * init failures) through myprintf.  The original empty stubs swallowed all of
+ * them, so dmesg showed nothing when the sensor failed to probe.  Forward to
+ * the kernel log with a [PORT/GSENSOR] tag. */
 static int mir3da_printf(const char *fmt, ...)
 {
-	return 0;
+	va_list args;
+	int ret;
+
+	/* core format strings already carry the "[MIR3DA] " MI_TAG prefix */
+	va_start(args, fmt);
+	ret = vprintk(fmt, args);
+	va_end(args);
+	return ret;
 }
 
 static int mir3da_sprintf(char *buf, const char *fmt, ...)
 {
-	return 0;
+	va_list args;
+	int ret;
+
+	va_start(args, fmt);
+	ret = vsnprintf(buf, MIR3DA_BUFSIZE, fmt, args);
+	va_end(args);
+	return ret;
 }
 
 MIR_GENERAL_OPS_DECLARE(mir3da_ops,
@@ -277,24 +298,36 @@ static int mir3da_local_init(void)
 {
 	int i, err;
 
-	/* Bind the client to whichever of the standard addresses responds.
-	 * i2c_add_driver with a fixed id_table needs a board info; instead,
-	 * probe each candidate by instantiating the device explicitly. */
-	for (i = 0; i < ARRAY_SIZE(mir3da_i2c_addr); i++) {
-		struct i2c_adapter *adap = i2c_get_adapter(0);
-		struct i2c_board_info info;
+	pr_notice("[PORT/GSENSOR] mir3da_local_init: registering "
+		  "MIR3DA accelerometer (i2c 0x26/0x27)\n");
+
+	/* [PORT] BUGFIX: probe every i2c bus, not only adapter 0.  This board
+	 * exposes i2c0..i2c5; the accelerometer is not guaranteed to sit on
+	 * i2c-0.  Try each (bus, address) pair until one responds. */
+	for (i = 0; i < MIR3DA_I2C_BUS_SCAN_MAX; i++) {
+		struct i2c_adapter *adap = i2c_get_adapter(i);
+		int a;
 
 		if (!adap)
 			continue;
-		memset(&info, 0, sizeof(info));
-		strlcpy(info.type, MIR3DA_DRV_NAME, sizeof(info.type));
-		info.addr = mir3da_i2c_addr[i];
-		if (i2c_new_probed_device(adap, &info, NULL, NULL)) {
-			i2c_put_adapter(adap);
-			break;
+		for (a = 0; a < ARRAY_SIZE(mir3da_i2c_addr); a++) {
+			struct i2c_board_info info;
+
+			memset(&info, 0, sizeof(info));
+			strlcpy(info.type, MIR3DA_DRV_NAME, sizeof(info.type));
+			info.addr = mir3da_i2c_addr[a];
+			if (i2c_new_probed_device(adap, &info, NULL, NULL)) {
+				pr_notice(MIR3DA_TAG "probed on i2c-%d @0x%02x\n",
+					  i, mir3da_i2c_addr[a]);
+				i2c_put_adapter(adap);
+				goto probed;
+			}
 		}
 		i2c_put_adapter(adap);
 	}
+	pr_warn(MIR3DA_TAG "no device found on any i2c bus\n");
+
+probed:
 
 	err = i2c_add_driver(&mir3da_i2c_driver);
 	if (err) {
