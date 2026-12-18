@@ -76,11 +76,16 @@ jobs:
           # the header, ramdisk and signature tail byte-for-byte. Rebuilding
           # the header from scratch drops the signature tail and makes the
           # device ignore the flashed image.
+          # Target device boot partition is 24MB. The stock template is 24MB
+          # but a larger rebuilt kernel can push the output slightly over;
+          # pack to exactly 24MB (trim dead zero padding, keep signature).
           python3 scripts/packaging/pack_from_template.py \
             --template scripts/packaging/boot_template.img \
             --kernel arch/arm64/boot/Image.gz \
-            --out boot.img
+            --out boot.img \
+            --partition-size 25165824
           ls -l boot.img
+          test "$(stat -c%s boot.img)" -le 25165824
           file boot.img
 
       - name: Upload boot.img artifact

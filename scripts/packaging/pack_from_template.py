@@ -61,6 +61,10 @@ def main():
     ap.add_argument("--template", required=True, help="stock boot.img template")
     ap.add_argument("--kernel", required=True, help="newly built Image.gz")
     ap.add_argument("--out", default="boot.img")
+    ap.add_argument("--partition-size", type=int, default=0,
+                    help="target boot partition size in bytes. When set, the "
+                         "image is padded/truncated to exactly this size. "
+                         "Use 25165824 for a 24MB partition.")
     args = ap.parse_args()
 
     tmpl = open(args.template, "rb").read()
@@ -97,6 +101,23 @@ def main():
     header = bytes(h)
 
     out = header + kernel_blob + b"\x00" * (page_align(new_ks) - new_ks) + tail
+
+    if args.partition_size:
+        psize = args.partition_size
+        # Tail is [signature blob][megabytes of zeros]; the stock image was
+        # padded to fill the whole partition.  Keep the real signature data
+        # (non-zero prefix), then pad to the target partition size.
+        nz = len(out)
+        while nz > 0 and out[nz - 1] == 0:
+            nz -= 1
+        nz = page_align(nz)
+        real = out[:nz]
+        if len(real) > psize:
+            sys.exit("real data (%d bytes) exceeds target partition (%d)" %
+                     (len(real), psize))
+        out = real + b"\x00" * (psize - len(real))
+        print("partition size: %d bytes (tail trimmed then re-padded)" % psize)
+
     with open(args.out, "wb") as f:
         f.write(out)
 
