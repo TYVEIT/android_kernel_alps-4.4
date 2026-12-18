@@ -4314,3 +4314,17 @@ CONFIG_FONT_AUTOSELECT=y
 CONFIG_ARCH_HAS_SG_CHAIN=y
 # MiraMEMS mir3da accelerometer (vendor part, missing from OSS drop)
 CONFIG_MIR3DA_ACCELEROMETER=y
+
+# Bring-up debug: mirror kernel printk to the panel after mtkfb init.
+# fbcon registers its own console, so no "console=tty0" cmdline is needed.
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+CONFIG_HW_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+
+# These two are enabled by Kconfig default in this newer ARM64 tree but were
+# absent from the stock IKCONFIG (vendor tree did not have them). Keep them
+# off explicitly so `make olddefconfig` cannot silently re-enable them.
+# CONFIG_HARDEN_BRANCH_PREDICTOR is not set
+# CONFIG_QCOM_FALKOR_ERRATUM_1003 is not set
