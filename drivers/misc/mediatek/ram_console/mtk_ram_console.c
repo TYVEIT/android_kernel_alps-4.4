@@ -586,7 +586,7 @@ static int __init ram_console_init(struct ram_console_buffer *buffer, size_t buf
 #if defined(CONFIG_MTK_RAM_CONSOLE_USING_SRAM) && defined(CONFIG_OF)
 	{
 		struct last_reboot_reason *rr =
-			(void *)buffer + buffer->off_linux;
+			(struct last_reboot_reason *)((char *)buffer + buffer->off_linux);
 
 		if (port_rc_early_async) {
 			rr->last_async_func = port_rc_early_async;
@@ -722,7 +722,7 @@ static void port_rc_early_write(void)
 {
 	struct ram_console_buffer *b = port_rc_early_base;
 	u32 off_linux, sz;
-	void *rr;
+	char *rr;
 
 	if (!b || readl(&b->sig) != REBOOT_REASON_SIG)
 		return;
@@ -731,15 +731,15 @@ static void port_rc_early_write(void)
 	if (sz == 0 || sz > port_rc_early_size || off_linux < 64 ||
 	    off_linux > sz || sz - off_linux < sizeof(struct last_reboot_reason))
 		return;
-	rr = (void *)b + off_linux;
+	rr = (char *)b + off_linux;
 	if (port_rc_early_async) {
-		memcpy_toio(rr + offsetof(struct last_reboot_reason, last_async_func),
+		memcpy_toio((void __iomem *)(rr + offsetof(struct last_reboot_reason, last_async_func)),
 			    &port_rc_early_async, sizeof(port_rc_early_async));
-		memcpy_toio(rr + offsetof(struct last_reboot_reason, last_sync_func),
+		memcpy_toio((void __iomem *)(rr + offsetof(struct last_reboot_reason, last_sync_func)),
 			    &port_rc_early_sync, sizeof(port_rc_early_sync));
 	}
 	if (port_rc_early_kaslr_valid)
-		memcpy_toio(rr + offsetof(struct last_reboot_reason, kaslr_offset),
+		memcpy_toio((void __iomem *)(rr + offsetof(struct last_reboot_reason, kaslr_offset)),
 			    &port_rc_early_kaslr_val,
 			    sizeof(port_rc_early_kaslr_val));
 }
