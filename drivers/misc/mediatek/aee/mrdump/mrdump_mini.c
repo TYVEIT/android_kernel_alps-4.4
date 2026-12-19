@@ -876,7 +876,7 @@ void mrdump_mini_ipanic_done(void)
 	mrdump_mini_ehdr->ehdr.e_ident[0] = 0;
 }
 
-static void __init *remap_lowmem(phys_addr_t start, phys_addr_t size)
+static void *remap_lowmem(phys_addr_t start, phys_addr_t size)
 {
 	struct page **pages;
 	phys_addr_t page_start;
@@ -913,7 +913,7 @@ static void __init *remap_lowmem(phys_addr_t start, phys_addr_t size)
 
 #define TASK_INFO_SIZE PAGE_SIZE
 #define PSTORE_SIZE 0x8000
-static void __init mrdump_mini_elf_header_init(void)
+static void mrdump_mini_elf_header_init(void)
 {
 	if (MRDUMP_MINI_BUF_PADDR)
 		mrdump_mini_ehdr =

@@ -718,7 +718,7 @@ static int __init ram_console_early_init(void)
  * Only touches an already-valid header and stays inside the buffer.
  */
 #if defined(CONFIG_MTK_RAM_CONSOLE_USING_SRAM) && defined(CONFIG_OF)
-static void port_rc_early_write(void)
+static void __init port_rc_early_write(void)
 {
 	struct ram_console_buffer *b = port_rc_early_base;
 	u32 off_linux, sz;
@@ -744,7 +744,7 @@ static void port_rc_early_write(void)
 			    sizeof(port_rc_early_kaslr_val));
 }
 
-void port_rc_early_mark(unsigned long stage, unsigned long detail)
+void __init port_rc_early_mark(unsigned long stage, unsigned long detail)
 {
 	struct mem_desc_t sram = { 0 };
 
@@ -767,18 +767,18 @@ void port_rc_early_mark(unsigned long stage, unsigned long detail)
 	pr_notice("[PORT] early stage %#lx\n", stage);
 }
 
-void port_rc_early_kaslr(u64 offset)
+void __init port_rc_early_kaslr(u64 offset)
 {
 	port_rc_early_kaslr_val = offset;
 	port_rc_early_kaslr_valid = true;
 	port_rc_early_write();
 }
 #else
-void port_rc_early_mark(unsigned long stage, unsigned long detail)
+void __init port_rc_early_mark(unsigned long stage, unsigned long detail)
 {
 	pr_notice("[PORT] early stage %#lx\n", stage);
 }
-void port_rc_early_kaslr(u64 offset)
+void __init port_rc_early_kaslr(u64 offset)
 {
 }
 #endif
