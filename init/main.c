@@ -20,6 +20,7 @@
 #include <linux/string.h>
 #include <linux/ctype.h>
 #include <linux/delay.h>
+#include <linux/jiffies.h>
 #include <linux/ioport.h>
 #include <linux/init.h>
 #include <linux/initrd.h>
@@ -88,10 +89,47 @@
 #include <asm/setup.h>
 #include <asm/sections.h>
 #include <asm/cacheflush.h>
+#include <asm/memory.h>
 
 #ifdef CONFIG_MTK_RAM_CONSOLE
 #include <mt-plat/mtk_ram_console.h>
 #endif
+
+#ifdef CONFIG_MTK_RAM_CONSOLE
+/*
+ * [PORT] Persistent boot-progress markers.
+ *
+ * Written to the MTK ram_console SRAM's last_reboot_reason (survives a
+ * reset) and printed by the *next* boot's stock kernel from
+ * /proc/aed/reboot-reason:
+ *   Kernel Offset:          kaslr offset recorded after console_init
+ *   last init function:     set by do_one_initcall() before each initcall
+ *   last async function:    0x504f5254_<stage>  ("PORT" magic + stage)
+ *   last sync function:     jiffies at the marker
+ * Decode with scripts/packaging/decode_bootmark.py. The markers are only
+ * active after console_init() has run ram_console_early_init().
+ */
+#define PORT_MARK_MAGIC 0x504f5254UL
+
+static void __init port_mark_stage(unsigned long stage)
+{
+	unsigned long val = ((unsigned long)PORT_MARK_MAGIC << 32) |
+			    (stage & 0xffffffffUL);
+
+	aee_rr_rec_last_async_func(val);
+	aee_rr_rec_last_sync_func((unsigned long)jiffies);
+	pr_notice("[PORT] stage %#lx\n", stage);
+}
+#else
+static inline void __init port_mark_stage(unsigned long stage) { }
+#endif
+
+static inline void __init port_mark_kaslr(void)
+{
+#if defined(CONFIG_MTK_RAM_CONSOLE) && defined(CONFIG_ARM64)
+	aee_rr_rec_kaslr_offset(kaslr_offset());
+#endif
+}
 
 static int kernel_init(void *);
 
@@ -389,6 +427,7 @@ static noinline void __init_refok rest_init(void)
 {
 	int pid;
 
+	port_mark_stage(0x02);
 	rcu_scheduler_starting();
 	smpboot_thread_init();
 	/*
@@ -570,6 +609,9 @@ asmlinkage __visible void __init start_kernel(void)
 	sort_main_extable();
 	trap_init();
 	mm_init();
+	/* [PORT] ioremap/vmalloc are usable now: persist pre-console stages */
+	port_rc_early_kaslr(kaslr_offset());
+	port_rc_early_mark(0x03, (unsigned long)jiffies);
 
 	/*
 	 * Set up the scheduler prior starting any interrupts (such as the
@@ -577,6 +619,7 @@ asmlinkage __visible void __init start_kernel(void)
 	 * time - but meanwhile we still have a functioning scheduler.
 	 */
 	sched_init();
+	port_rc_early_mark(0x04, (unsigned long)jiffies);
 	/*
 	 * Disable preemption - early bootup scheduling is extremely
 	 * fragile until we cpu_idle() for the first time.
@@ -596,6 +639,7 @@ asmlinkage __visible void __init start_kernel(void)
 	/* init some links before init_ISA_irqs() */
 	early_irq_init();
 	init_IRQ();
+	port_rc_early_mark(0x05, (unsigned long)jiffies);
 	tick_init();
 	rcu_init_nohz();
 	init_timers();
@@ -603,6 +647,7 @@ asmlinkage __visible void __init start_kernel(void)
 	softirq_init();
 	timekeeping_init();
 	time_init();
+	port_rc_early_mark(0x06, (unsigned long)jiffies);
 	sched_clock_postinit();
 	perf_event_init();
 	profile_init();
@@ -618,7 +663,10 @@ asmlinkage __visible void __init start_kernel(void)
 	 * we've done PCI setups etc, and console_init() must be aware of
 	 * this. But we do want output early, in case something goes wrong.
 	 */
+	port_rc_early_mark(0x07, (unsigned long)jiffies);
 	console_init();
+	port_mark_kaslr();
+	port_mark_stage(0x01);
 	if (panic_later)
 		panic("Too many boot %s vars at `%s'", panic_later,
 		      panic_param);
@@ -876,6 +924,7 @@ static void __init do_initcall_level(int level)
 {
 	initcall_t *fn;
 
+	port_mark_stage(0x100UL | (unsigned long)level);
 	strcpy(initcall_command_line, saved_command_line);
 	parse_args(initcall_level_names[level],
 		   initcall_command_line, __start___param,
@@ -893,6 +942,7 @@ static void __init do_initcalls(void)
 
 	for (level = 0; level < ARRAY_SIZE(initcall_levels) - 1; level++)
 		do_initcall_level(level);
+	port_mark_stage(0x1ff);
 #ifdef CONFIG_MTK_RAM_CONSOLE
 	aee_rr_rec_last_init_func(~(unsigned long)(0));
 #endif
@@ -908,6 +958,7 @@ static void __init do_initcalls(void)
  */
 static void __init do_basic_setup(void)
 {
+	port_mark_stage(0x20);
 	cpuset_init_smp();
 	shmem_init();
 	driver_init();
@@ -915,6 +966,7 @@ static void __init do_basic_setup(void)
 	do_ctors();
 	usermodehelper_enable();
 	do_initcalls();
+	port_mark_stage(0x21);
 	random_int_secret_init();
 }
 
@@ -987,13 +1039,17 @@ static int __ref kernel_init(void *unused)
 {
 	int ret;
 
+	port_mark_stage(0x30);
 	kernel_init_freeable();
+	port_mark_stage(0x31);
 	/* need to finish all async __init code before freeing the memory */
 	async_synchronize_full();
+	port_mark_stage(0x32);
 	free_initmem();
 	mark_readonly();
 	system_state = SYSTEM_RUNNING;
 	numa_default_policy();
+	port_mark_stage(0x33);
 
 	flush_delayed_fput();
 
@@ -1001,6 +1057,7 @@ static int __ref kernel_init(void *unused)
 	log_boot("Kernel_init_done");
 #endif
 
+	port_mark_stage(0x34);
 	if (ramdisk_execute_command) {
 		ret = run_init_process(ramdisk_execute_command);
 		if (!ret)
@@ -1038,6 +1095,7 @@ static noinline void __init kernel_init_freeable(void)
 	 * Wait until kthreadd is all set-up.
 	 */
 	wait_for_completion(&kthreadd_done);
+	port_mark_stage(0x10);
 
 	/* Now the scheduler is fully set up and can do blocking allocations */
 	gfp_allowed_mask = __GFP_BITS_MASK;
@@ -1056,14 +1114,18 @@ static noinline void __init kernel_init_freeable(void)
 	smp_prepare_cpus(setup_max_cpus);
 
 	do_pre_smp_initcalls();
+	port_mark_stage(0x11);
 	lockup_detector_init();
 
 	smp_init();
+	port_mark_stage(0x12);
 	sched_init_smp();
 
 	page_alloc_init_late();
 
+	port_mark_stage(0x13);
 	do_basic_setup();
+	port_mark_stage(0x14);
 
 	/* Open the /dev/console on the rootfs, this should never fail */
 	if (sys_open((const char __user *) "/dev/console", O_RDWR, 0) < 0)
@@ -1083,6 +1145,7 @@ static noinline void __init kernel_init_freeable(void)
 		ramdisk_execute_command = NULL;
 		prepare_namespace();
 	}
+	port_mark_stage(0x15);
 
 	/*
 	 * Ok, we have completed the initial bootup, and
@@ -1095,4 +1158,5 @@ static noinline void __init kernel_init_freeable(void)
 
 	integrity_load_keys();
 	load_default_modules();
+	port_mark_stage(0x16);
 }

@@ -85,6 +85,10 @@ extern void aee_rr_rec_drcc_dbg_info(uint32_t ret, uint32_t off, uint64_t ts);
 extern void aee_rr_rec_last_init_func(unsigned long val);
 extern void aee_rr_rec_last_sync_func(unsigned long val);
 extern void aee_rr_rec_last_async_func(unsigned long val);
+extern void aee_rr_rec_kaslr_offset(uint64_t offset);
+/* [PORT] pre-console_init boot markers written straight to ram_console SRAM */
+extern void port_rc_early_mark(unsigned long stage, unsigned long detail);
+extern void port_rc_early_kaslr(u64 offset);
 #ifdef CONFIG_MTK_EMMC_SUPPORT
 extern void last_kmsg_store_to_emmc(void);
 #endif
@@ -177,6 +181,14 @@ static inline void aee_rr_rec_last_sync_func(unsigned long val)
 }
 
 static inline void aee_rr_rec_last_async_func(unsigned long val)
+{
+}
+
+static inline void port_rc_early_mark(unsigned long stage, unsigned long detail)
+{
+}
+
+static inline void port_rc_early_kaslr(u64 offset)
 {
 }
 

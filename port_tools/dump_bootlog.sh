@@ -16,9 +16,15 @@ mkdir -p "$(dirname "$OUT")"
 {
   echo "===== PORT BOOTLOG dump $(date) ====="
   echo "----- marker: is this the ported kernel? -----"
-  dmesg 2>/dev/null | grep -a "\[PORT\]" | head -20
-  grep -a "\[PORT\]" /proc/last_kmsg 2>/dev/null | head -20
+  dmesg 2>/dev/null | grep -a "\[PORT\]" | head -40
+  grep -a "\[PORT\]" /proc/last_kmsg 2>/dev/null | head -40
 
+  echo "----- /proc/aed/reboot-reason (previous boot, SRAM, survives reset) -----"
+  if [ -r /proc/aed/reboot-reason ]; then
+    cat /proc/aed/reboot-reason
+  else
+    echo "(not present)"
+  fi
   echo "----- /proc/last_kmsg (MTK ram_console, survives reboot) -----"
   cat /proc/last_kmsg 2>/dev/null || echo "(not present)"
 

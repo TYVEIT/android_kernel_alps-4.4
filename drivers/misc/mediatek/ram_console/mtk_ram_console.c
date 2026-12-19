@@ -238,11 +238,28 @@ struct ram_console_buffer {
 };
 
 #define REBOOT_REASON_SIG (0x43474244)	/* DBRR */
+#define PORT_MARK_VAL_MAGIC 0x504f5254UL	/* [PORT] "PORT" */
 static int FIQ_log_size = sizeof(struct ram_console_buffer);
 
 static struct ram_console_buffer *ram_console_buffer;
 static struct ram_console_buffer *ram_console_old;
 static struct ram_console_buffer *ram_console_buffer_pa;
+
+/*
+ * [PORT] Early boot markers.
+ * start_kernel() can crash before console_init() reaches ram_console_init(),
+ * so record a few stages directly in the persistent SRAM buffer as soon as
+ * ioremap() is usable (after mm_init). Values are kept in RAM and restored
+ * after ram_console_init() wipes the Linux section.
+ */
+#if defined(CONFIG_MTK_RAM_CONSOLE_USING_SRAM) && defined(CONFIG_OF)
+static void *port_rc_early_base;
+static unsigned long port_rc_early_size;
+static unsigned long port_rc_early_async;
+static unsigned long port_rc_early_sync;
+static u64 port_rc_early_kaslr_val;
+static bool port_rc_early_kaslr_valid;
+#endif
 
 static DEFINE_SPINLOCK(ram_console_lock);
 
@@ -566,6 +583,19 @@ static int __init ram_console_init(struct ram_console_buffer *buffer, size_t buf
 	register_console(&ram_console);
 #endif
 	ram_console_init_val();
+#if defined(CONFIG_MTK_RAM_CONSOLE_USING_SRAM) && defined(CONFIG_OF)
+	{
+		struct last_reboot_reason *rr =
+			(void *)buffer + buffer->off_linux;
+
+		if (port_rc_early_async) {
+			rr->last_async_func = port_rc_early_async;
+			rr->last_sync_func = port_rc_early_sync;
+		}
+		if (port_rc_early_kaslr_valid)
+			rr->kaslr_offset = port_rc_early_kaslr_val;
+	}
+#endif
 	ram_console_init_done = 1;
 	return 0;
 }
@@ -681,6 +711,77 @@ static int __init ram_console_early_init(void)
 	mtk_cpu_num = num_present_cpus();
 	return ram_console_init(bufp, buffer_size);
 }
+
+
+/*
+ * [PORT] Boot-progress markers written before ram_console_init() runs.
+ * Only touches an already-valid header and stays inside the buffer.
+ */
+#if defined(CONFIG_MTK_RAM_CONSOLE_USING_SRAM) && defined(CONFIG_OF)
+static void port_rc_early_write(void)
+{
+	struct ram_console_buffer *b = port_rc_early_base;
+	u32 off_linux, sz;
+	void *rr;
+
+	if (!b || readl(&b->sig) != REBOOT_REASON_SIG)
+		return;
+	sz = readl(&b->sz_buffer);
+	off_linux = readl(&b->off_linux);
+	if (sz == 0 || sz > port_rc_early_size || off_linux < 64 ||
+	    off_linux > sz || sz - off_linux < sizeof(struct last_reboot_reason))
+		return;
+	rr = (void *)b + off_linux;
+	if (port_rc_early_async) {
+		memcpy_toio(rr + offsetof(struct last_reboot_reason, last_async_func),
+			    &port_rc_early_async, sizeof(port_rc_early_async));
+		memcpy_toio(rr + offsetof(struct last_reboot_reason, last_sync_func),
+			    &port_rc_early_sync, sizeof(port_rc_early_sync));
+	}
+	if (port_rc_early_kaslr_valid)
+		memcpy_toio(rr + offsetof(struct last_reboot_reason, kaslr_offset),
+			    &port_rc_early_kaslr_val,
+			    sizeof(port_rc_early_kaslr_val));
+}
+
+void port_rc_early_mark(unsigned long stage, unsigned long detail)
+{
+	struct mem_desc_t sram = { 0 };
+
+	if (!port_rc_early_base) {
+		if (!of_scan_flat_dt(dt_get_ram_console, &sram))
+			return;
+		if (sram.start == 0) {
+			sram.start = CONFIG_MTK_RAM_CONSOLE_ADDR;
+			sram.size = CONFIG_MTK_RAM_CONSOLE_SIZE;
+		}
+		port_rc_early_base = ioremap_wc(sram.start, sram.size);
+		if (!port_rc_early_base)
+			return;
+		port_rc_early_size = sram.size;
+	}
+	port_rc_early_async = ((unsigned long)PORT_MARK_VAL_MAGIC << 32) |
+			      (stage & 0xffffffffUL);
+	port_rc_early_sync = detail;
+	port_rc_early_write();
+	pr_notice("[PORT] early stage %#lx\n", stage);
+}
+
+void port_rc_early_kaslr(u64 offset)
+{
+	port_rc_early_kaslr_val = offset;
+	port_rc_early_kaslr_valid = true;
+	port_rc_early_write();
+}
+#else
+void port_rc_early_mark(unsigned long stage, unsigned long detail)
+{
+	pr_notice("[PORT] early stage %#lx\n", stage);
+}
+void port_rc_early_kaslr(u64 offset)
+{
+}
+#endif
 
 static int ram_console_show(struct seq_file *m, void *v)
 {
