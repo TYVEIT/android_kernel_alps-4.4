@@ -2288,6 +2288,14 @@ void aee_rr_rec_last_async_func(unsigned long val)
 	LAST_RR_SET(last_async_func, val);
 }
 
+/* [PORT] getter for monotonic boot-stage tracking. */
+unsigned long aee_rr_get_last_async_func(void)
+{
+	if (!ram_console_buffer)
+		return 0;
+	return LAST_RR_VAL(last_async_func);
+}
+
 void aee_rr_rec_last_sync_func(unsigned long val)
 {
 	if (!ram_console_init_done || !ram_console_buffer)

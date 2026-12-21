@@ -115,6 +115,17 @@ static void __init port_mark_stage(unsigned long stage)
 {
 	unsigned long val = ((unsigned long)PORT_MARK_MAGIC << 32) |
 			    (stage & 0xffffffffUL);
+	unsigned long cur = aee_rr_get_last_async_func();
+
+	/* [PORT] BUGFIX: keep the marker monotonic.  The pre-console
+	 * port_rc_early_mark() stages (0x03..0x07) are written straight to
+	 * SRAM before ram_console_init(); without this check the very next
+	 * port_mark_stage(0x01/0x02) would overwrite them with a smaller
+	 * stage and the decoded boot trace would falsely look like it died
+	 * earlier than it did.  Only advance the marker. */
+	if ((cur >> 32) == PORT_MARK_MAGIC &&
+	    (cur & 0xffffffffUL) >= (stage & 0xffffffffUL))
+		return;
 
 	aee_rr_rec_last_async_func(val);
 	aee_rr_rec_last_sync_func((unsigned long)jiffies);
