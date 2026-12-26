@@ -37,14 +37,6 @@
 
 #define MIR3DA_TAG                  "[MIR3DA] "
 
-/* [PORT] number of i2c buses to scan for the accelerometer */
-#define MIR3DA_I2C_BUS_SCAN_MAX     8
-
-/* 7-bit addresses; the core reads/writes through our SMI callbacks, which
- * use the already-resolved i2c_client->addr.  These are only used by the
- * auto-probe loop to bind the client. */
-static unsigned short mir3da_i2c_addr[] = { 0x26, 0x27, 0x18, 0x19 };
-
 struct mir3da_mtk_data {
 	struct i2c_client       *client;
 	struct mutex             mutex;
@@ -296,50 +288,42 @@ static struct i2c_driver mir3da_i2c_driver = {
 
 static int mir3da_local_init(void)
 {
-	int i, err;
+	struct i2c_adapter *adap;
+	struct i2c_board_info info;
+	struct i2c_client *client;
+	unsigned short addr_list[] = { 0x18, I2C_CLIENT_END };
+	int err;
 
 	pr_notice("[PORT/GSENSOR] mir3da_local_init: registering "
-		  "MIR3DA accelerometer (i2c 0x26/0x27)\n");
+		  "MIR3DA accelerometer (dt gsensor@18 on i2c-1)\n");
 
-	/* [PORT] probe every i2c bus, not only adapter 0.  This board exposes
-	 * i2c0..i2c5; the accelerometer is not guaranteed to sit on i2c-0.
+	/* [PORT] The device dtbo declares the accelerometer as gsensor@18
+	 * under i2c@11008000 (bus 1).  Scanning all 6 i2c buses x 4
+	 * addresses makes mt-i2c time out (~2 s per absent address, plus a
+	 * verbose register dump): ~26 s inside late_initcall acc_init(),
+	 * which exceeds the 30 s hardware watchdog and resets the board
+	 * (WDT reboot at 31.28 s, androidboot.bootreason=watchdog).
+	 * Probe only the DT bus/address so acc_init finishes in <= ~2 s.
 	 *
-	 * [PORT] BUGFIX: 4.4's i2c_new_probed_device() walks
-	 * addr_list[0..] until I2C_CLIENT_END and does NOT accept NULL.
-	 * Calling it with addr_list == NULL dereferences address 0 and
-	 * panics inside late_initcall acc_init() (observed: last init
-	 * function = acc_init, bootreason=kernel_panic).  Pass a real
-	 * addr_list terminated with I2C_CLIENT_END.
+	 * Also note: 4.4's i2c_new_probed_device() walks addr_list[0..]
+	 * until I2C_CLIENT_END and does NOT accept NULL; the old NULL
+	 * argument caused a data abort at address 0x0 in acc_init.
 	 */
-	for (i = 0; i < MIR3DA_I2C_BUS_SCAN_MAX; i++) {
-		struct i2c_adapter *adap = i2c_get_adapter(i);
-		struct i2c_board_info info;
-		unsigned short addr_list[ARRAY_SIZE(mir3da_i2c_addr) + 1];
-		struct i2c_client *client;
-		int a;
-
-		if (!adap)
-			continue;
-
-		for (a = 0; a < ARRAY_SIZE(mir3da_i2c_addr); a++)
-			addr_list[a] = mir3da_i2c_addr[a];
-		addr_list[a] = I2C_CLIENT_END;
-
+	adap = i2c_get_adapter(1);
+	if (adap) {
 		memset(&info, 0, sizeof(info));
 		strlcpy(info.type, MIR3DA_DRV_NAME, sizeof(info.type));
 
 		client = i2c_new_probed_device(adap, &info, addr_list, NULL);
-		if (!IS_ERR_OR_NULL(client)) {
-			pr_notice(MIR3DA_TAG "probed on i2c-%d @0x%02x\n",
-				  i, client->addr);
-			i2c_put_adapter(adap);
-			goto probed;
-		}
+		if (!IS_ERR_OR_NULL(client))
+			pr_notice(MIR3DA_TAG "probed on i2c-1 @0x%02x\n",
+				  client->addr);
+		else
+			pr_warn(MIR3DA_TAG "no device at i2c-1 @0x18\n");
 		i2c_put_adapter(adap);
+	} else {
+		pr_warn(MIR3DA_TAG "i2c-1 adapter not available\n");
 	}
-	pr_warn(MIR3DA_TAG "no device found on any i2c bus\n");
-
-probed:
 
 	err = i2c_add_driver(&mir3da_i2c_driver);
 	if (err) {
