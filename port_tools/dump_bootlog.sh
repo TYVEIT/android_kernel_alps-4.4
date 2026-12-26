@@ -170,19 +170,34 @@ decode_stage() { # $1 = 64-bit hex value like 0x504f5254... or 0x0
     _sync=$(printf '%s\n' "$_rr_txt" | grep -a 'last sync function:' | head -1 | awk '{print $NF}')
     _init=$(printf '%s\n' "$_rr_txt" | grep -a 'last init function:' | head -1 | awk '{print $NF}')
     _kaslr=$(printf '%s\n' "$_rr_txt" | grep -a 'Kernel Offset:' | head -1 | awk '{print $NF}')
+    _pmic=$(printf '%s\n' "$_rr_txt" | grep -a 'pmic & external buck:' | head -1 | awk '{print $NF}')
     echo "last async function : ${_async:-<none>}"
     decode_stage "$_async"
     echo "last sync function  : ${_sync:-<none>}   (jiffies at the marker)"
     echo "last init function  : ${_init:-<none>}   (address of the initcall that was running)"
     echo "Kernel Offset       : ${_kaslr:-<none>}"
+    echo "pmic_ext_buck       : ${_pmic:-<none>}   (a Linux boot's init_val writes 0xff)"
     case "$_async" in
       0x504f5254*|0X504F5254*) echo "RESULT: [PORT] marker FOUND -> the previous boot was the ported kernel." ;;
-      *) echo "RESULT: NO [PORT] marker in this SRAM block."
-         echo "        Either the previous boot was NOT the ported kernel, or the"
-         echo "        SRAM was cleared (power loss / too many boots / this is not"
-         echo "        the first boot after the failure). Re-do the sequence:"
-         echo "        ported boot -> reset WITHOUT power-off -> flash stock ->"
-         echo "        FIRST stock boot -> run this script." ;;
+      *)
+        if [ "${_async:-0x0}" = "0x0" ] && [ "${_init:-0x0}" = "0x0" ] && \
+           [ "${_kaslr:-0x0}" = "0x0" ] && [ "${_pmic:-0x0}" = "0x0" ]; then
+          echo "RESULT: ALL-ZERO ram_console block."
+          echo "  Every field is 0, including the init_val sentinels (pmic_ext_buck"
+          echo "  would be 0xff and Kernel Offset 0xecab1e after ANY Linux boot)."
+          echo "  => at the start of THIS boot the SRAM block at 0x0010DC00 had an"
+          echo "  invalid header, so the current kernel zeroed it and copied zeros"
+          echo "  into ram_console_old.  The previous boot's markers are GONE:"
+          echo "  SRAM was cleared by power-off / reset type / extra reboot or the"
+          echo "  flash tool, or this is not the first boot after the failure."
+        else
+          echo "RESULT: NO [PORT] marker in this SRAM block (but other Linux"
+          echo "  fields are non-zero). Previous boot may have been stock, or"
+          echo "  the ported kernel's ram_console_init died before restoring."
+        fi
+        echo "  Re-do: flash ported boot -> reach penguins -> warm reset only (no"
+        echo "  long-press power-off) -> flash stock boot -> FIRST stock boot ->"
+        echo "  run this script immediately." ;;
     esac
   else
     echo "/proc/aed/reboot-reason not readable/missing."
