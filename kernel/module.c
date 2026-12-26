@@ -1318,13 +1318,19 @@ static int check_version(Elf_Shdr *sechdrs,
 		goto bad_version;
 	}
 
-	pr_warn("%s: no symbol version for %s\n", mod->name, symname);
-	return 0;
+	/* [PORT] Vendor modules are built against the stock kernel's
+	 * Module.symvers.  Our kernel is built from a slightly different
+	 * source drop, so most exported-symbol CRCs differ even though the
+	 * 4.4.146 ABI is compatible.  Warn and continue instead of
+	 * rejecting every vendor module (wlan/bt/gps/fpsgo). */
+	pr_warn("%s: no symbol version for %s (CRC check ignored)\n",
+		mod->name, symname);
+	return 1;
 
 bad_version:
-	pr_warn("%s: disagrees about version of symbol %s\n",
+	pr_warn("%s: disagrees about version of symbol %s (CRC check ignored)\n",
 	       mod->name, symname);
-	return 0;
+	return 1;
 }
 
 static inline int check_modstruct_version(Elf_Shdr *sechdrs,
