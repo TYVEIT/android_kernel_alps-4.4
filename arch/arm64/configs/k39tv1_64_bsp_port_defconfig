@@ -4312,7 +4312,8 @@ CONFIG_FONT_8x16=y
 # CONFIG_SG_SPLIT is not set
 CONFIG_ARCH_HAS_SG_CHAIN=y
 # MiraMEMS mir3da accelerometer (vendor part, missing from OSS drop)
-CONFIG_MIR3DA_ACCELEROMETER=y
+# CONFIG_MIR3DA_ACCELEROMETER is not set
+CONFIG_MTK_SC7A20=y
 
 # Bring-up debug: mirror kernel printk to the panel after mtkfb init.
 # DISABLED again: with VT/fbcon every printk scroll redraws the whole

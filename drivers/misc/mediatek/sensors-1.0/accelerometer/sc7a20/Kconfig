@@ -1,0 +1,7 @@
+config MTK_SC7A20
+	bool "Silan SC7A20 accelerometer for MediaTek"
+	depends on I2C
+	default n
+	help
+	  Silan SC7A20 3-axis accelerometer (I2C addr 0x18/0x19).
+	  Vendored MTK sensors-1.0 driver, restored for k39tv1_64_bsp.
