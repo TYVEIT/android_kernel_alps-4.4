@@ -111,7 +111,7 @@
  */
 #define PORT_MARK_MAGIC 0x504f5254UL
 
-static void __init port_mark_stage(unsigned long stage)
+static void port_mark_stage(unsigned long stage)
 {
 	unsigned long val = ((unsigned long)PORT_MARK_MAGIC << 32) |
 			    (stage & 0xffffffffUL);
@@ -132,10 +132,10 @@ static void __init port_mark_stage(unsigned long stage)
 	pr_notice("[PORT] stage %#lx\n", stage);
 }
 #else
-static inline void __init port_mark_stage(unsigned long stage) { }
+static inline void port_mark_stage(unsigned long stage) { }
 #endif
 
-static inline void __init port_mark_kaslr(void)
+static inline void port_mark_kaslr(void)
 {
 #if defined(CONFIG_MTK_RAM_CONSOLE) && defined(CONFIG_ARM64)
 	aee_rr_rec_kaslr_offset(kaslr_offset());
