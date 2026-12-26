@@ -4292,12 +4292,14 @@ CONFIG_ARCH_HAS_SG_CHAIN=y
 CONFIG_MIR3DA_ACCELEROMETER=y
 
 # Bring-up debug: mirror kernel printk to the panel after mtkfb init.
-# fbcon registers its own console, so no "console=tty0" cmdline is needed.
-CONFIG_VT=y
-CONFIG_VT_CONSOLE=y
-CONFIG_HW_CONSOLE=y
-CONFIG_FRAMEBUFFER_CONSOLE=y
-CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+# DISABLED again: with VT/fbcon every printk scroll redraws the whole
+# 60x53 console through bit_putcs/cfb on the fbdev mapping and takes ~2 s
+# on this driver; boot logs then stretch initcalls past the 30 s WDT
+# window and the board resets at ~31 s (log13: last init = mtk_charger_init,
+# WDT stack inside fbcon_scroll->bit_putcs).  Stock IKCONFIG had VT unset;
+# keep it unset so boot behaves like stock.  Use UART (ttyMT0 921600) for
+# boot logs instead.
+# CONFIG_VT is not set
 
 # These two are enabled by Kconfig default in this newer ARM64 tree but were
 # absent from the stock IKCONFIG (vendor tree did not have them). Keep them
