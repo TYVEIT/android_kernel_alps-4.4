@@ -662,7 +662,6 @@ static int _overlay_info_convert(struct fb_overlay_layer *src, struct OVL_CONFIG
 
 static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var, struct fb_info *info)
 {
-	struct mtkfb_device *fbdev = (struct mtkfb_device *)info->par;
 	UINT32 offset = 0;
 	UINT32 paStart = 0;
 	char *vaStart = NULL, *vaEnd = NULL;
@@ -678,18 +677,6 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var, struct fb_info 
 	if (no_update) {
 		DISPMSG("the first time of mtkfb_pan_display_impl will be ignored\n");
 		return ret;
-	}
-	/* [PORT] fbcon takes over the console from inside register_framebuffer(),
-	 * i.e. before mtkfb_probe() reaches "fbdev->state = MTKFB_ACTIVE".
-	 * Triggering the primary display from there (fbcon_switch ->
-	 * ops->update_start -> fb_pan_display -> primary_display_trigger)
-	 * deadlocks while console_lock is held, so the panel keeps showing only
-	 * the penguin logo and no further printk can reach it.  Ignore pan
-	 * requests until the fb driver is fully probed. */
-	if (fbdev->state != MTKFB_ACTIVE) {
-		DISPMSG("%s: fb not active yet (state=%d), skip pan\n",
-			__func__, fbdev->state);
-		return 0;
 	}
 #if 0
 	DISPCHECK("pan_display: offset(%u,%u), res(%u,%u), resv(%u,%u)\n",

@@ -301,27 +301,39 @@ static int mir3da_local_init(void)
 	pr_notice("[PORT/GSENSOR] mir3da_local_init: registering "
 		  "MIR3DA accelerometer (i2c 0x26/0x27)\n");
 
-	/* [PORT] BUGFIX: probe every i2c bus, not only adapter 0.  This board
-	 * exposes i2c0..i2c5; the accelerometer is not guaranteed to sit on
-	 * i2c-0.  Try each (bus, address) pair until one responds. */
+	/* [PORT] probe every i2c bus, not only adapter 0.  This board exposes
+	 * i2c0..i2c5; the accelerometer is not guaranteed to sit on i2c-0.
+	 *
+	 * [PORT] BUGFIX: 4.4's i2c_new_probed_device() walks
+	 * addr_list[0..] until I2C_CLIENT_END and does NOT accept NULL.
+	 * Calling it with addr_list == NULL dereferences address 0 and
+	 * panics inside late_initcall acc_init() (observed: last init
+	 * function = acc_init, bootreason=kernel_panic).  Pass a real
+	 * addr_list terminated with I2C_CLIENT_END.
+	 */
 	for (i = 0; i < MIR3DA_I2C_BUS_SCAN_MAX; i++) {
 		struct i2c_adapter *adap = i2c_get_adapter(i);
+		struct i2c_board_info info;
+		unsigned short addr_list[ARRAY_SIZE(mir3da_i2c_addr) + 1];
+		struct i2c_client *client;
 		int a;
 
 		if (!adap)
 			continue;
-		for (a = 0; a < ARRAY_SIZE(mir3da_i2c_addr); a++) {
-			struct i2c_board_info info;
 
-			memset(&info, 0, sizeof(info));
-			strlcpy(info.type, MIR3DA_DRV_NAME, sizeof(info.type));
-			info.addr = mir3da_i2c_addr[a];
-			if (i2c_new_probed_device(adap, &info, NULL, NULL)) {
-				pr_notice(MIR3DA_TAG "probed on i2c-%d @0x%02x\n",
-					  i, mir3da_i2c_addr[a]);
-				i2c_put_adapter(adap);
-				goto probed;
-			}
+		for (a = 0; a < ARRAY_SIZE(mir3da_i2c_addr); a++)
+			addr_list[a] = mir3da_i2c_addr[a];
+		addr_list[a] = I2C_CLIENT_END;
+
+		memset(&info, 0, sizeof(info));
+		strlcpy(info.type, MIR3DA_DRV_NAME, sizeof(info.type));
+
+		client = i2c_new_probed_device(adap, &info, addr_list, NULL);
+		if (!IS_ERR_OR_NULL(client)) {
+			pr_notice(MIR3DA_TAG "probed on i2c-%d @0x%02x\n",
+				  i, client->addr);
+			i2c_put_adapter(adap);
+			goto probed;
 		}
 		i2c_put_adapter(adap);
 	}
