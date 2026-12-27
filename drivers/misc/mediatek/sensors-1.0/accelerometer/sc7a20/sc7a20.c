@@ -167,7 +167,7 @@ struct sc7a20_i2c_data {
  * 1 = +90, 2 = 180, 3 = -90.  Default 3 makes portrait report portrait.
  * Writable at runtime: /sys/module/sc7a20/parameters/direction_rot */
 static int direction_rot = 3;
-module_param(direction_rot, int, 0666);
+module_param(direction_rot, int, 0644);
 static int direction_rot_applied = -1;
 
 static int sc7a20_apply_direction(struct sc7a20_i2c_data *obj)
