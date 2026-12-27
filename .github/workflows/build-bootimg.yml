@@ -8,6 +8,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      # Only changes the "(user@host)" compile-by field in linux_banner /
+      # /proc/version ("Linux version 4.4.146 (Mig_Tyt@host) ..."); UTS_RELEASE
+      # and vermagic stay 4.4.146 so vendor modules are unaffected.
+      KBUILD_BUILD_USER: Mig_Tyt
     steps:
       - name: Checkout source
         uses: actions/checkout@v4

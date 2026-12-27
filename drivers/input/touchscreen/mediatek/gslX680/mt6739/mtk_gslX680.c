@@ -1106,21 +1106,19 @@ static void tpd_down(int id, int x, int y, int p)
 {
 	GSL_LOGD("----tpd_down id: %d, x:%d, y:%d----\n", id, x, y);
 
-#ifdef TPD_ROTATION_SUPPORT
-	switch (tpd_rotation_type) {
-	case TPD_ROTATION_90:
-			tpd_rotate_90(&x, &y);
-			break;
-	case TPD_ROTATION_270:
-			tpd_rotate_270(&x, &y);
-			break;
-	case TPD_ROTATION_180:
-			tpd_rotate_180(&x, &y);
-			break;
-	default:
-			break;
+	/* [PORT] Match the vendor GSLX680 tpd_down() coordinate transform.
+	 * Disassembly of the stock kernel shows it reports
+	 *   ABS_MT_POSITION_X = absmax_X - raw_y
+	 *   ABS_MT_POSITION_Y = raw_x
+	 * i.e. a 90-degree rotation into the landscape input device, with no
+	 * scaling.  The generic TPD_ROTATION_180 block below rotated both axes
+	 * instead, which made swipe gestures register with swapped axes. */
+	{
+		int raw_x = x;
+
+		x = SCREEN_MAX_X - y;
+		y = raw_x;
 	}
-#endif
 
 	input_report_key(tpd->dev, BTN_TOUCH, 1);
 	input_report_abs(tpd->dev, ABS_MT_TOUCH_MAJOR, 1);
