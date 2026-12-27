@@ -4,47 +4,20 @@ on:
   push:
     branches: [ xh-1 ]
   workflow_dispatch:
-    inputs:
-      builder:
-        description: '内核版本显示的编译者，格式 user@host（如 Mig_Tyt@myhost）；只填 user 则主机名用构建机默认名'
-        required: false
-        default: 'Mig_Tyt'
-        type: string
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      # Only changes the "(user@host)" compile-by field in linux_banner /
+      # /proc/version ("Linux version 4.4.146 (Mig_Tyt@host) ..."); UTS_RELEASE
+      # and vermagic stay 4.4.146 so vendor modules are unaffected.
+      KBUILD_BUILD_USER: Mig_Tyt
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: xh-1
-
-      - name: Resolve builder identity (user@host)
-        env:
-          BUILDER: ${{ inputs.builder }}
-        run: |
-          # Only changes the "(user@host)" compile-by field in linux_banner /
-          # /proc/version ("Linux version 4.4.146 (user@host) ..."); UTS_RELEASE
-          # and vermagic stay 4.4.146 so vendor modules are unaffected.
-          # Allowed chars are restricted so the value cannot break the C string
-          # or the GITHUB_ENV file.
-          RAW="${BUILDER:-Mig_Tyt}"
-          SAFE=$(printf '%s' "$RAW" | tr -cd 'A-Za-z0-9._@-')
-          USER_PART="${SAFE%%@*}"
-          HOST_PART=""
-          case "$SAFE" in
-            *@*) HOST_PART="${SAFE#*@}" ;;
-          esac
-          [ -z "$USER_PART" ] && USER_PART="Mig_Tyt"
-          HOST_PART="${HOST_PART#@}"
-          echo "KBUILD_BUILD_USER=$USER_PART" >> "$GITHUB_ENV"
-          if [ -n "$HOST_PART" ]; then
-            echo "KBUILD_BUILD_HOST=$HOST_PART" >> "$GITHUB_ENV"
-            echo "Builder identity: $USER_PART@$HOST_PART"
-          else
-            echo "Builder identity: $USER_PART@$(hostname) (default host)"
-          fi
 
       - name: Install build dependencies
         run: |
@@ -120,9 +93,30 @@ jobs:
           test "$(stat -c%s boot.img)" -le 25165824
           file boot.img
 
+      - name: Pack recovery.img (from stock recovery template)
+        run: |
+          # Same open-source kernel, but keep the stock recovery ramdisk,
+          # recovery DTBO and signature tail.  Used to install Magisk on
+          # devices whose boot partition has no ramdisk (ramdisk_size=0).
+          python3 scripts/packaging/pack_from_template.py \
+            --template scripts/packaging/recovery_template.img \
+            --kernel arch/arm64/boot/Image.gz \
+            --out recovery.img \
+            --partition-size 25165824
+          ls -l recovery.img
+          test "$(stat -c%s recovery.img)" -le 25165824
+          file recovery.img
+
       - name: Upload boot.img artifact
         uses: actions/upload-artifact@v4
         with:
           name: boot-img-k39tv1_64_bsp
           path: boot.img
+          if-no-files-found: error
+
+      - name: Upload recovery.img artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-img-k39tv1_64_bsp
+          path: recovery.img
           if-no-files-found: error

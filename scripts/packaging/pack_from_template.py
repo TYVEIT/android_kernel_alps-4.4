@@ -5,11 +5,15 @@ Unlike pack_bootimg.py (which rebuilds the header from scratch and drops the
 signature/ramdisk tail), this script keeps everything from the stock template
 byte-for-byte except the kernel region:
 
-    [header v1][gzip(Image) + DTB][ramdisk][signature tail]
+    boot:    [header v1][gzip(Image) + DTB][signature tail]
+    recovery: [header v1][gzip(Image) + DTB][ramdisk][recovery DTBO][signature tail]
 
 Only the kernel region is replaced with the newly built Image.gz, with the
-stock DTB appended. header.kernel_size is updated; all other header fields,
-the ramdisk, and the signature tail are preserved verbatim.
+stock DTB appended. header.kernel_size is updated (and for recovery images
+with a recovery_dtbo_offset in header v1, that offset is shifted by the
+aligned kernel size delta so the DTBO and signature stay reachable). All
+other header fields, the ramdisk, DTBO and signature tail are preserved
+verbatim.
 
 This is required because the device rejects boot images that lack the stock
 signature tail / ramdisk layout (observed: flashed image ignored, old kernel
@@ -24,6 +28,10 @@ Usage:
         --template scripts/packaging/boot_template.img \
         --kernel arch/arm64/boot/Image.gz \
         --out boot.img
+    python3 pack_from_template.py \
+        --template scripts/packaging/recovery_template.img \
+        --kernel arch/arm64/boot/Image.gz \
+        --out recovery.img --partition-size 25165824
 """
 import argparse
 import struct
@@ -95,12 +103,28 @@ def main():
     new_ks = len(kernel_blob)
 
     # Keep the whole stock first page (header + any vendor extension bytes)
-    # and only patch kernel_size: byte-identical output for an identical kernel.
+    # and patch kernel_size; byte-identical output for an identical kernel.
     h = bytearray(tmpl[:PAGE])
     struct.pack_into("<I", h, 8, new_ks)
+
+    # Header v1 stores an absolute recovery_dtbo_offset (0x664) pointing to
+    # the DTBO after [kernel][ramdisk].  When a bigger kernel shifts the tail,
+    # update it by the aligned kernel delta so Magisk/bootloader can still
+    # find the recovery DTBO and signature.
+    hdr_size = struct.unpack_from("<I", tmpl, 0x66C)[0] if len(tmpl) >= 0x670 else 0
+    dtbo_size, dtbo_off = struct.unpack_from("<IQ", tmpl, 0x660) if hdr_size >= 0x670 else (0, 0)
+    if dtbo_size:
+        delta = page_align(new_ks) - page_align(ks)
+        new_dtbo_off = dtbo_off + delta
+        struct.pack_into("<Q", h, 0x664, new_dtbo_off)
+        print("recovery_dtbo: size=%d offset=%d -> %d (delta=%d)" %
+              (dtbo_size, dtbo_off, new_dtbo_off, delta))
     header = bytes(h)
 
     out = header + kernel_blob + b"\x00" * (page_align(new_ks) - new_ks) + tail
+    if dtbo_size:
+        if out[new_dtbo_off:new_dtbo_off + 4] != tmpl[dtbo_off:dtbo_off + 4]:
+            raise SystemExit("recovery DTBO not found at shifted offset %d" % new_dtbo_off)
 
     if args.partition_size:
         psize = args.partition_size
