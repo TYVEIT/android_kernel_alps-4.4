@@ -160,6 +160,28 @@ struct sc7a20_i2c_data {
     bool flush;
 };
 
+/* [PORT] Orientation correction.
+ * The DT direction leaves auto-rotate 90 degrees off on this device
+ * (landscape/portrait swapped, same on stock).  direction_rot is the number
+ * of +90 degree quarter-turns applied to the DT direction: 0 = as DT,
+ * 1 = +90, 2 = 180, 3 = -90.  Default 3 makes portrait report portrait.
+ * Writable at runtime: /sys/module/sc7a20/parameters/direction_rot */
+static int direction_rot = 3;
+module_param(direction_rot, int, 0666);
+static int direction_rot_applied = -1;
+
+static int sc7a20_apply_direction(struct sc7a20_i2c_data *obj)
+{
+	int d = obj->hw->direction;
+	int nd = (d & 4) | (((d & 3) + (direction_rot & 3)) & 3);
+	int err;
+
+	err = hwmsen_get_convert(nd, &obj->cvt);
+	pr_info("[PORT/GSENSOR] direction base=%d rot=%d applied=%d err=%d\n",
+		d, direction_rot, nd, err);
+	return err;
+}
+
 #ifdef CONFIG_OF
 static const struct of_device_id accel_of_match[] = {
 	{.compatible = "mediatek,gsensor"},
@@ -1061,6 +1083,10 @@ static int SC7A20_ReadSensorData(struct i2c_client *client, char *buf, int bufsi
 	int acc[SC7A20_AXES_NUM];
 	int res = 0;
 	int sensor_data_num = 0;
+	if (obj && direction_rot_applied != direction_rot) {
+		direction_rot_applied = direction_rot;
+		sc7a20_apply_direction(obj);
+	}
 	memset(databuf, 0, sizeof(u8)*10);
 
 	if(NULL == buf)
@@ -2305,7 +2331,8 @@ static int sc7a20_i2c_probe(struct i2c_client *client, const struct i2c_device_i
 
 	memset(obj, 0, sizeof(struct sc7a20_i2c_data));
     obj->hw = hw;
-    err = hwmsen_get_convert(obj->hw->direction, &obj->cvt);
+    direction_rot_applied = direction_rot;
+    err = sc7a20_apply_direction(obj);
 	if(err)
 	{
 		GSE_ERR("invalid direction: %d\n", obj->hw->direction);

@@ -1452,6 +1452,16 @@ static int tpd_i2c_probe(struct i2c_client *client, const struct i2c_device_id *
 
 	GSL_LOGF();
 
+	/* [PORT] Force the real chip address.
+	 * The dtbo provides the touch i2c client at a generic 0x5d node
+	 * (compatible "mediatek,cap_touch"), so the client->addr is 0x5d;
+	 * the Silead GSLX680 on this board sits at 0x40.  The vendor kernel's
+	 * tpd_i2c_probe stores 0x40 into client->addr before init_chip() for
+	 * the same reason; without this the probe NACKs at 0x5d. */
+	pr_info("[PORT/TOUCH] gslX680: client addr 0x%x -> 0x%x\n",
+		client->addr, GSLX680_ADDR);
+	client->addr = GSLX680_ADDR;
+
 	tpd_gpio_output(GTP_RST_PORT, 0);
 	msleep(100);
 
