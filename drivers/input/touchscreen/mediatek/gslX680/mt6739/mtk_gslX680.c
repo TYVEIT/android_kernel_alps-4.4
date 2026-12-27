@@ -1067,7 +1067,7 @@ static const struct file_operations gsl_seq_fops = {
 #endif
 
 #ifdef TPD_ROTATION_SUPPORT
-static void tpd_swap_xy(int *x, int *y)
+static void __maybe_unused tpd_swap_xy(int *x, int *y)
 {
 	int temp = 0;
 
@@ -1076,7 +1076,7 @@ static void tpd_swap_xy(int *x, int *y)
 	*y = temp;
 }
 
-static void tpd_rotate_90(int *x, int *y)
+static void __maybe_unused tpd_rotate_90(int *x, int *y)
 {
 	*x = SCREEN_MAX_X + 1 - *x;
 
@@ -1085,12 +1085,12 @@ static void tpd_rotate_90(int *x, int *y)
 
 	tpd_swap_xy(x, y);
 }
-static void tpd_rotate_180(int *x, int *y)
+static void __maybe_unused tpd_rotate_180(int *x, int *y)
 {
 	*y = SCREEN_MAX_Y + 1 - *y;
 	*x = SCREEN_MAX_X + 1 - *x;
 }
-static void tpd_rotate_270(int *x, int *y)
+static void __maybe_unused tpd_rotate_270(int *x, int *y)
 {
 	*y = SCREEN_MAX_Y + 1 - *y;
 
