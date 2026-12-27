@@ -38,7 +38,10 @@ else
 fi
 
 if [ -z "$KBUILD_BUILD_TIMESTAMP" ]; then
-	TIMESTAMP=`date`
+	# [PORT] Drop the seconds from the default timestamp: uname().version is
+	# a 65-byte field (__NEW_UTS_LEN=64) and we need room to append the
+	# builder identity below so Settings can display it.
+	TIMESTAMP=`date "+%a %b %e %H:%M %Z %Y"`
 else
 	TIMESTAMP=$KBUILD_BUILD_TIMESTAMP
 fi
@@ -58,6 +61,21 @@ CONFIG_FLAGS=""
 if [ -n "$SMP" ] ; then CONFIG_FLAGS="SMP"; fi
 if [ -n "$PREEMPT" ] ; then CONFIG_FLAGS="$CONFIG_FLAGS PREEMPT"; fi
 UTS_VERSION="$UTS_VERSION $CONFIG_FLAGS $TIMESTAMP"
+
+# [PORT] Settings -> About -> Android version -> "Kernel version" calls
+# uname() and DeviceInfoUtils.formatKernelVersion() builds its text from
+# uname().release and uname().version only; it never reads /proc/version
+# (linux_banner), where LINUX_COMPILE_BY@LINUX_COMPILE_HOST normally shows
+# up.  The regex in DeviceInfoUtils keeps everything in uname().version
+# from the weekday onward ("(#\d+) (?:.*?)?? ((Sun|...).+)"), so append
+# " (user@host)" after the timestamp and it is shown in Settings too.
+# Keep the whole string <= 64 bytes; trim the builder identity if needed.
+MAX_BUILDER=$((64 - ${#UTS_VERSION} - 3))
+if [ "$MAX_BUILDER" -gt 0 ]; then
+	UTS_BUILDER="${LINUX_COMPILE_BY}@${LINUX_COMPILE_HOST}"
+	UTS_BUILDER=`printf '%s' "$UTS_BUILDER" | cut -b -$MAX_BUILDER`
+	UTS_VERSION="$UTS_VERSION ($UTS_BUILDER)"
+fi
 
 # Truncate to maximum length
 
