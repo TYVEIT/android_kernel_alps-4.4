@@ -4,20 +4,49 @@ on:
   push:
     branches: [ xh-1 ]
   workflow_dispatch:
+    inputs:
+      build_user:
+        description: '内核版本显示的编译者 user（user@host 中的 user）'
+        required: false
+        default: 'Mig_Tyt'
+        type: string
+      build_host:
+        description: '内核版本显示的主机名 host（@ 后面的部分；留空用构建机默认名，如 MigHost）'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-    env:
-      # Only changes the "(user@host)" compile-by field in linux_banner /
-      # /proc/version ("Linux version 4.4.146 (Mig_Tyt@host) ..."); UTS_RELEASE
-      # and vermagic stay 4.4.146 so vendor modules are unaffected.
-      KBUILD_BUILD_USER: Mig_Tyt
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: xh-1
+
+      - name: Resolve builder identity (user@host)
+        env:
+          BUILD_USER: ${{ inputs.build_user }}
+          BUILD_HOST: ${{ inputs.build_host }}
+        run: |
+          # Only changes the "(user@host)" compile-by field in linux_banner /
+          # /proc/version and uname().version ("Linux version 4.4.146
+          # (user@host) ..."); UTS_RELEASE and vermagic stay 4.4.146 so
+          # vendor modules are unaffected.
+          # Restrict characters so the value cannot break the C string or
+          # $GITHUB_ENV; keep it short (user@host <= 21 chars) so Settings
+          # shows the full identity within the 64-byte uname.version limit.
+          U=$(printf '%s' "${BUILD_USER:-Mig_Tyt}" | tr -cd 'A-Za-z0-9._-')
+          H=$(printf '%s' "${BUILD_HOST:-}" | tr -cd 'A-Za-z0-9._-')
+          [ -z "$U" ] && U="Mig_Tyt"
+          echo "KBUILD_BUILD_USER=$U" >> "$GITHUB_ENV"
+          if [ -n "$H" ]; then
+            echo "KBUILD_BUILD_HOST=$H" >> "$GITHUB_ENV"
+            echo "Builder identity: $U@$H"
+          else
+            echo "Builder identity: $U@$(hostname) (default host)"
+          fi
 
       - name: Install build dependencies
         run: |
